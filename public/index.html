@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TinyLink — Dashboard</title>
+
+  <!-- Tailwind Play CDN -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: { primary: '#0f766e', accent: '#0ea5a6' },
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui'] }
+        }
+      }
+    }
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+  <div class="min-h-screen flex flex-col">
+    <!-- Header -->
+   <header class="bg-white/60 backdrop-blur-sm border-b">
+  <div class="max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
+    <div>
+      <h1 class="text-xl font-semibold">TinyLink <span class="text-sm text-slate-500 font-normal">— Dashboard</span></h1>
+      <p class="text-xs text-slate-400">Manage short links — create, share and track</p>
+    </div>
+    <nav class="flex items-center gap-4">
+      <a href="/healthz" class="text-sm text-slate-600 hover:text-slate-900">Health</a>
+    </nav>
+  </div>
+</header>
+
+
+    <!-- Main -->
+    <main class="flex-1">
+      <div class="max-w-6xl mx-auto px-6 py-8 grid gap-6">
+        <!-- Create card -->
+        <section class="bg-white rounded-2xl shadow-sm p-6">
+          <div class="flex items-start justify-between gap-6">
+            <div>
+              <h2 class="text-lg font-medium mb-1">Create short link</h2>
+              <p class="text-sm text-slate-500">Paste a long URL and optionally set a custom short code (6–8 alphanumeric).</p>
+            </div>
+            <div class="text-sm text-slate-400">Pro tip: include <span class="font-medium">https://</span> in the URL</div>
+          </div>
+
+          <form id="createForm" class="mt-4 grid grid-cols-1 md:grid-cols-[1fr_220px_140px] gap-3 items-center">
+            <input id="url" type="url" required
+              class="px-4 py-3 rounded-lg border border-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent"
+              placeholder="https://example.com/long/path" />
+            <input id="code" type="text" maxlength="8"
+              class="px-4 py-3 rounded-lg border border-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent"
+              placeholder="optional code (6-8 chars)" />
+            <div class="flex gap-2">
+              <button type="submit" class="w-full px-4 py-3 bg-primary text-white rounded-lg hover:bg-emerald-700">Create</button>
+              <button id="clearBtn" type="button" class="px-4 py-3 border rounded-lg text-slate-600 hover:bg-slate-50">Clear</button>
+            </div>
+            <div class="col-span-full text-sm text-slate-500" id="createMsg"></div>
+          </form>
+        </section>
+
+        <!-- Links list -->
+        <section class="bg-white rounded-2xl shadow-sm p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-medium">Links</h3>
+            <div class="text-sm text-slate-500" id="linksCount">0 links</div>
+          </div>
+
+          <div id="loading" class="text-slate-500">Loading...</div>
+          <div id="empty" class="text-slate-500" style="display:none">No links yet — create your first short link above.</div>
+
+          <div id="tableWrap" class="overflow-x-auto" style="display:none">
+            <table class="w-full text-sm border-separate [border-spacing:0rem_0.4rem]">
+              <thead class="sr-only">
+                <tr><th>Code</th><th>Target</th><th>Clicks</th><th>Last Clicked</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="linksBody" class="space-y-2">
+                <!-- rows inserted here -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+<footer class="py-6">
+  <div class="max-w-6xl mx-auto px-6 text-sm text-slate-400 text-center">
+    Built with ❤️ — TinyLink local demo
+  </div>
+</footer>
+
+  </div>
+
+  <script>
+  const apiBase = '/api/links';
+
+  function formatShortUrl(code){ return location.origin + '/' + code; }
+
+  async function fetchLinks(){
+    document.getElementById('loading').style.display='block';
+    document.getElementById('tableWrap').style.display='none';
+    document.getElementById('empty').style.display='none';
+    try{
+      const r = await fetch(apiBase);
+      const data = await r.json();
+      document.getElementById('loading').style.display='none';
+      document.getElementById('linksCount').innerText = (Array.isArray(data) ? data.length : 0) + ' links';
+      if (!Array.isArray(data) || data.length===0){
+        document.getElementById('empty').style.display='block';
+        return;
+      }
+
+      const tbody = document.getElementById('linksBody');
+      tbody.innerHTML='';
+      data.forEach(link=>{
+        const tr = document.createElement('tr');
+        tr.className = 'bg-white border rounded-xl p-3 shadow-sm';
+        tr.innerHTML = `
+          <td class="p-3 align-top">
+            <a href="/${link.code}" target="_blank" class="inline-flex items-center gap-2 text-sm font-semibold text-primary">
+              <svg class="w-5 h-5 text-primary" viewBox="0 0 24 24" fill="none"><path d="M10 14L21 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              ${link.code}
+            </a>
+            <div class="text-xs text-slate-400 mt-1">${formatShortUrl(link.code)}</div>
+          </td>
+          <td class="p-3 align-top max-w-[50ch]">
+            <div class="text-sm truncate" title="${link.url}">${link.url}</div>
+          </td>
+          <td class="p-3 align-top">
+            <div class="text-sm font-medium">${link.clicks}</div>
+          </td>
+          <td class="p-3 align-top">
+            <div class="text-sm text-slate-500">${link.last_clicked || '-'}</div>
+          </td>
+          <td class="p-3 align-top">
+            <div class="flex gap-2">
+              <button data-code="${link.code}" class="viewBtn px-3 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-sm">Stats</button>
+              <button data-code="${link.code}" class="copyBtn px-3 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-sm">Copy</button>
+              <button data-code="${link.code}" class="delBtn px-3 py-1 rounded-md bg-red-50 text-red-600 hover:bg-red-100 text-sm">Delete</button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      document.getElementById('tableWrap').style.display='block';
+      attachBtns();
+    }catch(err){
+      document.getElementById('loading').innerText='Failed to load';
+      console.error(err);
+    }
+  }
+
+  function attachBtns(){
+    document.querySelectorAll('.delBtn').forEach(b=>{
+      b.onclick = async ()=> {
+        if (!confirm('Delete this link?')) return;
+        const code = b.dataset.code;
+        const res = await fetch(apiBase + '/' + code, { method: 'DELETE' });
+        if (res.status === 204) fetchLinks();
+        else alert('Delete failed');
+      };
+    });
+    document.querySelectorAll('.copyBtn').forEach(b=>{
+      b.onclick = ()=> {
+        const url = formatShortUrl(b.dataset.code);
+        navigator.clipboard.writeText(url).then(()=> alert('Copied: ' + url));
+      }
+    });
+    document.querySelectorAll('.viewBtn').forEach(b=>{
+      b.onclick = ()=> window.location = '/code.html?c=' + b.dataset.code;
+    });
+  }
+
+  document.getElementById('clearBtn').onclick = ()=> {
+    document.getElementById('url').value = '';
+    document.getElementById('code').value = '';
+    document.getElementById('createMsg').innerText = '';
+  };
+
+  document.getElementById('createForm').onsubmit = async (e)=>{
+    e.preventDefault();
+    const url = document.getElementById('url').value.trim();
+    const code = document.getElementById('code').value.trim();
+    const msg = document.getElementById('createMsg');
+    msg.innerText = 'Creating...';
+    try{
+      const res = await fetch(apiBase, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ url, code: code || undefined })
+      });
+      if (res.status === 201){
+        const json = await res.json();
+        msg.innerText = 'Created: ' + json.shortUrl;
+        document.getElementById('url').value='';
+        document.getElementById('code').value='';
+        fetchLinks();
+      } else {
+        const err = await res.json();
+        msg.innerText = err.error || 'Error';
+      }
+    }catch(err){
+      msg.innerText = 'Network error';
+      console.error(err);
+    }
+  };
+
+  // initial load
+  fetchLinks();
+  </script>
+</body>
+</html>

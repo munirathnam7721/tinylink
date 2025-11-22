@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TinyLink — Stats</title>
+  <script>
+    tailwind.config = { theme: { extend: { colors: { primary: '#0f766e' } } } }
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div class="max-w-3xl mx-auto p-6">
+    <a href="/" class="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 mb-4">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back
+    </a>
+
+    <div id="main" class="bg-white p-6 rounded-2xl shadow-sm">
+      Loading...
+    </div>
+  </div>
+
+  <script>
+  async function load(){
+    const p = new URLSearchParams(location.search);
+    const code = p.get('c');
+    if (!code) return document.getElementById('main').innerText = 'No code provided';
+    try{
+      const res = await fetch('/api/links/' + code);
+      if (res.status === 404) return document.getElementById('main').innerText = 'Not found';
+      const j = await res.json();
+      document.getElementById('main').innerHTML = `
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-semibold mb-1">${j.code}</h2>
+            <div class="text-sm text-slate-500">${j.url}</div>
+            <div class="mt-3 flex gap-2">
+              <a href="/${j.code}" target="_blank" class="px-3 py-2 rounded-md bg-primary text-white text-sm">Open redirect</a>
+              <button id="copyBtn" class="px-3 py-2 rounded-md border text-sm">Copy short URL</button>
+            </div>
+          </div>
+          <div class="text-sm text-slate-500">
+            <div class="mb-2"><strong>Clicks</strong> <div class="text-lg font-medium">${j.clicks}</div></div>
+            <div><strong>Created</strong><div class="text-sm">${j.created_at}</div></div>
+          </div>
+        </div>
+
+        <hr class="my-4" />
+        <div><strong>Last clicked:</strong> <span class="text-slate-600">${j.last_clicked || '-'}</span></div>
+      `;
+
+      document.getElementById('copyBtn').onclick = ()=> {
+        navigator.clipboard.writeText(location.origin + '/' + j.code).then(()=> alert('Copied short URL'));
+      };
+    }catch(err){
+      document.getElementById('main').innerText = 'Error loading';
+      console.error(err);
+    }
+  }
+  load();
+  </script>
+</body>
+</html>
